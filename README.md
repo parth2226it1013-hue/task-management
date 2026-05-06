@@ -38,22 +38,21 @@ demoted or removed by other admins.
 
 ## Prerequisites
 
-- **macOS** with Homebrew (the setup steps below assume macOS; adapt as needed)
 - **Python 3.11+**
-- **Poetry** — install with `pipx install poetry` or `brew install poetry`
+- **Poetry 1.8+** — install with `pipx install poetry` or `brew install poetry`
 - **Node 20+** and **npm**
-- **PostgreSQL 14+** running locally (instructions below)
-- *(optional)* **pgAdmin** if you'd like a GUI to inspect the database
+- **PostgreSQL 14+** (locally or any hosted provider)
 
 ---
 
-## 1. Set up PostgreSQL (one-time)
+## 1. Set up PostgreSQL
+
+For local development on macOS:
 
 ```bash
 brew install postgresql@16
 brew services start postgresql@16
 
-# Create the database and a 'postgres' superuser to match the default .env
 createdb stride
 psql -d stride -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"
 ```
@@ -62,11 +61,11 @@ Verify:
 
 ```bash
 psql -U postgres -d stride -c "\dt"
-# Should connect (database will be empty until you run migrations).
 ```
 
-> If your local Postgres user is different from `postgres:postgres`, edit
-> `backend/.env` → `DATABASE_URL` to match (e.g. `postgresql+asyncpg://postgres@localhost:5432/stride`).
+If your local Postgres user is different from `postgres:postgres`, edit
+`backend/.env` → `DATABASE_URL` to match (e.g.
+`postgresql+asyncpg://postgres@localhost:5432/stride`).
 
 ---
 
@@ -74,8 +73,6 @@ psql -U postgres -d stride -c "\dt"
 
 ```bash
 cd backend
-
-# One-shot: install deps, run migrations (only if behind head), start uvicorn
 ./dev_start.sh
 ```
 
@@ -83,11 +80,7 @@ That script does the following:
 
 1. Verifies Postgres is listening on `:5432`.
 2. Runs `poetry install` (idempotent).
-3. Runs `./migration.sh`, which:
-   - Reads the current revision (`alembic current`) and the latest revision (`alembic heads`)
-   - Prints both 12-char hex IDs
-   - **Skips** if already at head
-   - Otherwise runs `alembic upgrade head`
+3. Runs `./migration.sh`, which applies any pending Alembic migrations.
 4. Starts `uvicorn app.main:app --reload --port 8000`.
 
 API docs (only when `ENVIRONMENT=local`): http://localhost:8000/docs
@@ -99,7 +92,7 @@ API docs (only when `ENVIRONMENT=local`): http://localhost:8000/docs
 ./dev_start.sh   # restart
 ```
 
-### Manual commands (if you don't want the helper script)
+### Manual commands
 
 ```bash
 cd backend
@@ -108,24 +101,24 @@ poetry run alembic upgrade head
 poetry run uvicorn app.main:app --reload --port 8000
 ```
 
-### Migrations workflow
+### Migrations
 
 After changing a model in `app/models.py`:
 
 ```bash
 poetry run alembic revision --autogenerate -m "describe change"
-./migration.sh                     # apply
+./migration.sh
 ```
 
-The migration files use the vm-api convention: `<12-char-hex>_<snake_case_description>.py`.
+Migration files use the `<12-char-hex>_<snake_case_description>.py` convention.
 
 ### Environment variables
 
 All env vars are declared in `app/core/config.py` (via `pydantic-settings`).
-Nothing reads `os.environ` directly — add a new var to `Settings` once and it's
-available everywhere as `settings.YOUR_VAR`.
+Nothing reads `os.environ` directly — add a new var to `Settings` once and
+it's available everywhere as `settings.YOUR_VAR`.
 
-`backend/.env` is committed with sane local defaults:
+`backend/.env` defaults:
 
 ```
 ENVIRONMENT=local
@@ -134,6 +127,10 @@ SECRET_KEY=<random>
 ACCESS_TOKEN_EXPIRE_MINUTES=10080
 FRONTEND_ORIGIN=http://localhost:3000
 ```
+
+> The app accepts plain `postgresql://` and `postgres://` URLs and rewrites
+> them to `postgresql+asyncpg://` automatically — handy when a hosted provider
+> hands you a connection string in either format.
 
 ---
 
@@ -149,8 +146,8 @@ npm run dev
 
 Open http://localhost:3000.
 
-`.env.local` is committed with `NEXT_PUBLIC_API_URL=http://localhost:8000`. If
-your backend runs elsewhere, edit it.
+`.env.local` is committed with `NEXT_PUBLIC_API_URL=http://localhost:8000`.
+Point this at your backend URL when deploying.
 
 ---
 
@@ -167,7 +164,36 @@ Open **two browser windows / profiles** so you can sign in as two different user
 7. **User A** assigns a card to **B**, then **B** drags that card → status updates.
 8. **User B** tries to drag a card *not* assigned to them → backend rejects with 403.
 
-The sidebar shows your role on the current project (Admin / Member) once you're inside the project view.
+---
+
+## Deployment
+
+Stride is a vanilla two-service app (FastAPI + Next.js) plus a Postgres
+database — it'll run on any host that supports Python and Node.
+
+### Backend
+
+- **Build**: `poetry install --no-root` (Poetry 1.8+ required for `package-mode = false`)
+- **Start**: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Required env**:
+  - `DATABASE_URL` — Postgres connection string (any of `postgresql://`, `postgres://`, or `postgresql+asyncpg://`)
+  - `SECRET_KEY` — long random string for JWT signing
+  - `ENVIRONMENT=prod` — disables `/docs` and tightens pool sizes
+  - `FRONTEND_ORIGIN` — your frontend's origin, e.g. `https://stride.example.com` (used for CORS)
+  - `ACCESS_TOKEN_EXPIRE_MINUTES=10080` — optional, defaults to 7 days
+
+### Frontend
+
+- **Build**: `npm ci && npm run build`
+- **Start**: `npm run start -- --port $PORT --hostname 0.0.0.0`
+- **Required env (build-time, since `NEXT_PUBLIC_*` is baked into the bundle)**:
+  - `NEXT_PUBLIC_API_URL` — your backend's public URL, e.g. `https://api.stride.example.com`
+
+### Database
+
+Provision a Postgres instance, set `DATABASE_URL` on the backend, and the
+startup command above will run migrations automatically. Migrations are
+idempotent — `alembic upgrade head` is safe to run on every deploy.
 
 ---
 
@@ -193,11 +219,8 @@ stride/
 │   ├── alembic/
 │   │   ├── env.py                        # async-first
 │   │   └── versions/
-│   │       ├── c0ffee01a5e1_initial_schema.py
-│   │       └── a4d2b1e7f803_add_invitations.py
 │   ├── alembic.ini
 │   ├── pyproject.toml
-│   ├── .env                              # real env values
 │   ├── dev_start.sh                      # postgres-check → install → migrate → uvicorn
 │   ├── dev_stop.sh                       # kill process on :8000
 │   └── migration.sh                      # alembic upgrade head (skips if at head)
@@ -216,14 +239,14 @@ stride/
         ├── components/
         │   ├── kanban/                   # KanbanBoard, KanbanColumn, TaskCard
         │   ├── TaskModal.tsx
-        │   ├── MembersPanel.tsx          # invite by email + manage members
-        │   ├── InvitationsCard.tsx       # accept/decline on dashboard
+        │   ├── MembersPanel.tsx
+        │   ├── InvitationsCard.tsx
         │   ├── Avatar.tsx
         │   └── PriorityBadge.tsx
         └── lib/
             ├── api.ts                    # typed fetch client
             ├── auth-context.tsx          # JWT in localStorage
-            ├── current-project-context.tsx  # drives sidebar role badge
+            ├── current-project-context.tsx
             └── types.ts
 ```
 

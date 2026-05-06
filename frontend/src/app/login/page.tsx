@@ -29,11 +29,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center px-4 bg-bg-elev">
       <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Stride</h1>
-          <p className="mt-1 text-sm text-ink-dim">Sign in to your workspace</p>
+        <div className="mb-8 flex flex-col items-center text-center">
+          <BrandMark />
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Welcome back</h1>
+          <p className="mt-1 text-sm text-ink-dim">Sign in to your Stride workspace</p>
         </div>
         <form onSubmit={handleSubmit} className="card p-6 space-y-4">
           <div className="space-y-1.5">
@@ -61,7 +62,7 @@ export default function LoginPage() {
             />
           </div>
           {error && (
-            <div className="rounded-md border border-priority-urgent/40 bg-priority-urgent/10 px-3 py-2 text-sm text-priority-urgent">
+            <div className="rounded-md border border-priority-urgent/30 bg-priority-urgent/5 px-3 py-2 text-sm text-priority-urgent">
               {error}
             </div>
           )}
@@ -71,11 +72,19 @@ export default function LoginPage() {
         </form>
         <p className="mt-6 text-center text-sm text-ink-dim">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-accent hover:text-accent-hover">
+          <Link href="/signup" className="text-accent hover:text-accent-hover font-medium">
             Sign up
           </Link>
         </p>
       </div>
+    </div>
+  );
+}
+
+function BrandMark() {
+  return (
+    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-white font-semibold shadow-card">
+      S
     </div>
   );
 }

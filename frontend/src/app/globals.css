@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   html,
@@ -31,28 +31,34 @@
     @apply btn text-ink-dim hover:text-ink hover:bg-bg-elev;
   }
   .btn-outline {
-    @apply btn border border-line text-ink hover:bg-bg-elev;
+    @apply btn border border-line bg-white text-ink hover:bg-bg-elev;
   }
   .input {
-    @apply w-full rounded-md border border-line bg-bg-elev px-3 py-2 text-sm text-ink placeholder:text-ink-mute focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
+    @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-mute focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
   }
   .card {
-    @apply rounded-lg border border-line bg-bg-card;
+    @apply rounded-lg border border-line bg-bg-card shadow-card;
   }
   .label {
     @apply text-xs font-medium text-ink-dim;
   }
 }
 
-/* Subtle scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2a2d34;
-  border-radius: 4px;
+  background: #d6d9de;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a3d44;
+  background: #b4b9c1;
+  background-clip: padding-box;
+  border: 2px solid transparent;
 }

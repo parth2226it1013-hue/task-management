@@ -51,7 +51,7 @@ export default function DashboardPage() {
 
   return (
     <div className="px-8 py-8 max-w-6xl">
-      <h1 className="text-xl font-semibold tracking-tight mb-1">Dashboard</h1>
+      <h1 className="text-2xl font-semibold tracking-tight mb-1">Dashboard</h1>
       <p className="text-sm text-ink-dim mb-8">An overview of your projects and tasks.</p>
 
       <InvitationsCard onChange={load} />
@@ -61,19 +61,28 @@ export default function DashboardPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
-            <StatCard label="Projects" value={projects.length} />
-            <StatCard label="Open tasks" value={stats.open} />
-            <StatCard label="Overdue" value={stats.overdue} tone={stats.overdue ? "danger" : "default"} />
-            <StatCard label="Total tasks" value={stats.total} />
+            <StatCard label="Projects" value={projects.length} accent="accent" />
+            <StatCard label="Open tasks" value={stats.open} accent="progress" />
+            <StatCard
+              label="Overdue"
+              value={stats.overdue}
+              accent={stats.overdue ? "danger" : "muted"}
+            />
+            <StatCard label="Total tasks" value={stats.total} accent="muted" />
           </div>
 
           <section className="mb-10">
             <h2 className="text-sm font-medium text-ink-dim mb-3">By status</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {(Object.keys(stats.byStatus) as Array<keyof typeof stats.byStatus>).map((s) => (
-                <div key={s} className="card p-4">
-                  <div className="text-xs text-ink-dim">{STATUS_LABEL[s]}</div>
-                  <div className="text-2xl font-semibold mt-1">{stats.byStatus[s]}</div>
+                <div key={s} className="card p-4 flex items-start gap-3">
+                  <span className={`mt-1 inline-block h-2 w-2 rounded-full ${statusDot(s)}`} />
+                  <div className="flex-1">
+                    <div className="text-xs text-ink-dim">{STATUS_LABEL[s]}</div>
+                    <div className="text-2xl font-semibold mt-0.5 tracking-tight">
+                      {stats.byStatus[s]}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -82,13 +91,17 @@ export default function DashboardPage() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-medium text-ink-dim">Your projects</h2>
-              <Link href="/projects" className="text-sm text-accent hover:text-accent-hover">
+              <Link href="/projects" className="text-sm text-accent hover:text-accent-hover font-medium">
                 View all →
               </Link>
             </div>
             {projects.length === 0 ? (
               <div className="card p-6 text-sm text-ink-dim">
-                No projects yet. <Link href="/projects" className="text-accent">Create one</Link>.
+                No projects yet.{" "}
+                <Link href="/projects" className="text-accent hover:text-accent-hover font-medium">
+                  Create one
+                </Link>
+                .
               </div>
             ) : (
               <ul className="space-y-2">
@@ -96,7 +109,7 @@ export default function DashboardPage() {
                   <li key={p.id}>
                     <Link
                       href={`/projects/${p.id}`}
-                      className="card flex items-center justify-between px-4 py-3 hover:border-accent transition-colors"
+                      className="card flex items-center justify-between px-4 py-3 hover:border-accent/50 hover:shadow-card-hover transition-all"
                     >
                       <div>
                         <div className="text-sm font-medium">{p.name}</div>
@@ -106,7 +119,13 @@ export default function DashboardPage() {
                           </div>
                         )}
                       </div>
-                      <span className="text-xs text-ink-mute uppercase tracking-wide">
+                      <span
+                        className={`text-[10px] uppercase tracking-wide font-medium rounded px-1.5 py-0.5 border ${
+                          p.role === "admin"
+                            ? "border-accent/30 text-accent bg-accent/5"
+                            : "border-line text-ink-dim bg-bg-elev"
+                        }`}
+                      >
                         {p.role}
                       </span>
                     </Link>
@@ -121,24 +140,45 @@ export default function DashboardPage() {
   );
 }
 
+function statusDot(s: "todo" | "in_progress" | "in_review" | "done") {
+  switch (s) {
+    case "todo":
+      return "bg-status-todo";
+    case "in_progress":
+      return "bg-status-progress";
+    case "in_review":
+      return "bg-status-review";
+    case "done":
+      return "bg-status-done";
+  }
+}
+
 function StatCard({
   label,
   value,
-  tone = "default",
+  accent = "muted",
 }: {
   label: string;
   value: number;
-  tone?: "default" | "danger";
+  accent?: "accent" | "progress" | "danger" | "muted";
 }) {
+  const stripe =
+    accent === "accent"
+      ? "bg-accent"
+      : accent === "progress"
+      ? "bg-status-progress"
+      : accent === "danger"
+      ? "bg-priority-urgent"
+      : "bg-line";
+
+  const valueClass =
+    accent === "danger" && value > 0 ? "text-priority-urgent" : "text-ink";
+
   return (
-    <div className="card p-4">
+    <div className="card relative overflow-hidden p-4">
+      <span className={`absolute inset-y-0 left-0 w-0.5 ${stripe}`} />
       <div className="text-xs text-ink-dim">{label}</div>
-      <div
-        className={
-          "text-3xl font-semibold mt-1 " +
-          (tone === "danger" && value > 0 ? "text-priority-urgent" : "")
-        }
-      >
+      <div className={`text-3xl font-semibold mt-1 tracking-tight ${valueClass}`}>
         {value}
       </div>
     </div>
